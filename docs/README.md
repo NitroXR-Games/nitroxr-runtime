@@ -118,6 +118,24 @@ your deployment before booting:
 NitroXR.Cloud.setEndpoint('https://cloud.nitroxr.com');
 ```
 
+### Liveness probe
+
+`NitroXR.Cloud.checkHealth()` probes `GET /health` and resolves to a result
+object - it never rejects, so a caller can render a status indicator without a
+`try/catch`:
+
+```javascript
+const { ok, status, service } = await NitroXR.Cloud.checkHealth();
+// ok     - true only on 2xx AND a body of { ok: true }
+// status - the HTTP status, or 0 when the Worker was never reached
+// service - the Worker's self-reported service name, e.g. 'nitroxr-runtime-worker'
+```
+
+A bare 2xx is not enough: an HTML error page from a CDN or a captive portal
+answers 200 and would otherwise read as "healthy". The request is aborted
+after 5s by default (`checkHealth(timeoutMs)`), so a hung Worker cannot leave
+a caller spinning.
+
 ### Deploy checklist (Cloudflare free tier)
 
 1. `wrangler kv:namespace create NITRO_KV` → put the id in `worker/wrangler.toml`
