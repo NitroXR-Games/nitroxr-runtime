@@ -214,6 +214,39 @@ export class Cloud {
     return this.submitScore(data.userId, data.value ?? data.score, data.gameId);
   }
 
+  // Liveness probe for the Worker's /health endpoint.
+  //
+  // Returns a result object rather than throwing or rejecting: a status
+  // indicator has to RENDER "offline", and an exception would take the
+  // caller down with it. `ok` is true only when the Worker answered 2xx AND
+  // said `{ ok: true }` - a bare 200 from a captive portal or a CDN error
+  // page must not read as healthy.
+  //
+  // `status` is 0 when the Worker was never reached (DNS, offline, abort),
+  // which is a different failure from "reached it and it said no".
+  static async checkHealth(timeoutMs = 5000) {
+    // AbortController rather than AbortSignal.timeout: older Safari builds
+    // ship the controller but not the static helper.
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    let response;
+    try {
+      response = await fetch(`${this.endpoint}/health`, controller ? { signal: controller.signal } : undefined);
+    } catch (e) {
+      return { ok: false, status: 0, service: null, error: e.message };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    const status = response.status;
+    if (!response.ok) return { ok: false, status, service: null, error: `HTTP ${status}` };
+    try {
+      const body = await response.json();
+      return { ok: body?.ok === true, status, service: body?.service ?? null, error: null };
+    } catch (e) {
+      return { ok: false, status, service: null, error: `unreadable health body: ${e.message}` };
+    }
+  }
+
   // `steps` rides along as display-only metadata; the Worker keeps it out of
   // `value` so it can never influence the ranking.
   static async submitScore(userId, value, gameId = 'maze', steps = undefined) {

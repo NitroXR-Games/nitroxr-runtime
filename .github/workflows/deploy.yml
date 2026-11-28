@@ -53,6 +53,7 @@ jobs:
           node test/input.mjs
           node test/assets.mjs
           node test/layouts.mjs
+          node test/health.mjs
         working-directory: client
 
       - name: Syntax-check worker sources
