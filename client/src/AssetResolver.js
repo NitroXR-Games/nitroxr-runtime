@@ -1,6 +1,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+// Every model in the registry currently ships POSITION + TEXCOORD_0 and no
+// NORMAL attribute. three.js declares `attribute vec3 normal` whenever the
+// material needs it, and an unbound attribute reads as (0, 0, 0), so
+// MeshStandardMaterial's `normalize(vNormal)` divides zero by zero: lighting
+// is undefined (black/garbage) on every surface. GLTFLoader does not fill the
+// gap, so the runtime has to.
+//
+// Smooth (averaged) normals are the right default here: the wall/floor/avatar
+// meshes are indexed and densely tessellated, so averaging reproduces the
+// surface the geometry already describes. Returns how many meshes it fixed so
+// callers (and tests) can see what it did.
+export function ensureVertexNormals(model) {
+  let computed = 0;
+  model?.traverse?.((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    const geometry = child.geometry;
+    if (!geometry.getAttribute('position')) return;
+    if (geometry.getAttribute('normal')) return; // authored normals win
+    geometry.computeVertexNormals();
+    computed++;
+  });
+  return computed;
+}
+
 export class AssetResolver {
   constructor(scene, endpoint = 'https://cloud.nitroxr.com') {
     this.scene = scene;
@@ -70,6 +94,11 @@ export class AssetResolver {
       // 2. Stream the GLB from R2/CDN
       const gltf = await this.loader.loadAsync(glb_url);
       const model = gltf.scene;
+
+      // 2b. Fill missing normals before any material touches the geometry.
+      // See ensureVertexNormals(): the shipped GLBs have none, and without
+      // them every MeshStandardMaterial surface shades with a zero normal.
+      ensureVertexNormals(model);
 
       // 3. Apply PBR Properties from metadata
       model.traverse((child) => {
