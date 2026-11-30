@@ -101,6 +101,14 @@ await check('H reports toggleHud and is edge-clearable', () => {
   assert(b.getInput().toggleHud === false, 'toggleHud must clear on keyup');
 });
 
+await check('P reports togglePerf and is edge-clearable', () => {
+  const b = new InputBridge(null);
+  b.keys.add('KeyP');
+  assert(b.getInput().togglePerf === true, 'KeyP must report togglePerf');
+  b.keys.clear();
+  assert(b.getInput().togglePerf === false, 'togglePerf must clear on keyup');
+});
+
 await check('H collides with no existing binding', () => {
   const b = new InputBridge(null);
   b.keys.add('KeyH');

@@ -155,6 +155,9 @@ export class InputBridge {
       // Hides the HUD and the debug chrome (console mirror, key readout,
       // telemetry). Level-triggered; the consumer edge-detects it.
       toggleHud: k.has('KeyH'),
+      // Perf overlay (draw calls, triangles, FPS). Level-triggered; consumer
+      // edge-detects. Independent from toggleHud.
+      togglePerf: k.has('KeyP'),
       // Lap 7 editor persistence. These are level-triggered in the consumer
       // (edge-detected there), not here, so a held key cannot re-save 60x/second.
       saveLayout: k.has('KeyK'),
